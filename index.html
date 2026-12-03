@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>路線図メーカー Pro - 実際の路線図のように作成</title>
+<style>
+  :root {
+    --bg-app: #f1f5f9;
+    --bg-panel: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border: #cbd5e1;
+    --border-light: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-light: #eff6ff;
+    --danger: #ef4444;
+    --danger-light: #fef2f2;
+    --success: #10b981;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    background: var(--bg-app);
+    color: var(--text-main);
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    min-height: 52px;
+    background: #0f172a;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    z-index: 20;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .brand-badge {
+    background: #3b82f6;
+    color: #fff;
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 11px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-dark {
+    background: #334155;
+    border-color: #475569;
+    color: #fff;
+  }
+  .btn-dark:hover { background: #475569; }
+  .btn-danger {
+    background: #fff;
+    border-color: #fecaca;
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: var(--danger-light); }
+  .btn-sm { padding: 4px 8px; font-size: 11px; }
+  .btn-xs { padding: 3px 7px; font-size: 11px; }
+
+  /* Main Layout */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Left Sidebar */
+  .sidebar {
+    width: 390px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 10;
+    min-height: 0;
+  }
+  .tabs {
+    display: flex;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
+    padding: 4px 4px 0;
+    gap: 2px;
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 9px 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    border-radius: 6px 6px 0 0;
+    transition: all 0.15s;
+    font-family: inherit;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+  .tab-btn:hover { color: var(--text-main); background: rgba(0,0,0,0.03); }
+  .tab-btn.active {
+    color: var(--primary);
+    background: #fff;
+    border-bottom-color: var(--primary);
+  }
+
+  .sidebar-content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px;
+  }
+
+  .section {
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .section:last-child { border-bottom: none; }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Forms */
+  .form-group { margin-bottom: 10px; }
+  .form-row { display: flex; gap: 8px; align-items: center; }
+  .form-row > * { flex: 1; }
+  label.field-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 4px;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text-main);
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+  }
+  input[type="color"] {
+    width: 36px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    background: #fff;
+    flex-shrink: 0;
+  }
+
+  /* Cards & Lists */
+  .list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    margin-bottom: 6px;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .list-item:hover { border-color: #94a3b8; }
+  .list-item.selected {
+    background: var(--primary-light);
+    border-color: var(--primary);
+  }
+  .list-item-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .color-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(0,0,0,0.15);
+  }
+  .code-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #fff;
+    border: 1.5px solid #334155;
+    flex-shrink: 0;
+  }
+  .item-title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .item-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Route Type Badges */
+  .route-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .route-tag.main { background: #dbeafe; color: #1e40af; }
+  .route-tag.branch { background: #fef3c7; color: #92400e; }
+  .route-tag.through_start, .route-tag.through_end { background: #d1fae5; color: #065f46; }
+
+  /* Train Type Toggles */
+  .type-toggle-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .type-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.12s;
+    touch-action: manipulation;
+  }
+  .type-chip.active {
+    color: #fff;
+    border-color: transparent;
+  }
+
+  /* One-Click Transfer Palette */
+  .transfer-palette {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .transfer-preset-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.12s;
+    font-family: inherit;
+    min-width: 0;
+    touch-action: manipulation;
+  }
+  .transfer-preset-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+  }
+  .transfer-preset-btn.attached {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .tr-badge-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #fff;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .tr-badge-mini.circle { border-radius: 999px; }
+  .tr-badge-mini.outline { background: #fff !important; border: 2px solid; }
+  .tr-name-mini {
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+
+  /* Canvas Area */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #e2e8f0;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+  }
+  .canvas-toolbar {
+    min-height: 40px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    font-size: 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .mobile-only-btn {
+    display: none;
+  }
+  .svg-viewport {
+    flex: 1;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .svg-card {
+    background: #fff;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
+    transform-origin: top left;
+    transition: transform 0.1s ease-out;
+  }
+  svg#routeMapSvg {
+    display: block;
+    user-select: none;
+  }
+  .station-hotspot {
+    cursor: pointer;
+  }
+  .station-hotspot:hover .station-hover-ring {
+    opacity: 0.45;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 12px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 10px;
+    max-width: 860px;
+    width: 100%;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+  }
+  .modal-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .modal-body {
+    padding: 14px 16px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+  }
+  .modal-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-light);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Matrix Table */
+  .matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .matrix-table th, .matrix-table td {
+    border: 1px solid var(--border-light);
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .matrix-table th {
+    background: var(--bg-subtle);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .matrix-table td.st-name-col {
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .matrix-check {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+
+  .hint-box {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    margin-bottom: 10px;
+  }
+
+  /* ==========================================
+     Mobile Responsive Styles (max-width: 860px)
+     ========================================== */
+  @media (max-width: 860px) {
+    header {
+      padding: 6px 10px;
+    }
+    .brand { font-size: 14px; }
+    .brand-badge { display: none; }
+    .header-actions .btn {
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .workspace {
+      flex-direction: column;
+    }
+
+    /* On Mobile: Canvas on Top, Controls on Bottom */
+    .canvas-area {
+      order: 1;
+      flex: 0 0 38dvh;
+      border-bottom: 2px solid var(--border);
+      transition: flex-basis 0.2s ease;
+    }
+    .canvas-area.mobile-tall {
+      flex: 0 0 64dvh;
+    }
+    .canvas-area.mobile-collapsed {
+      flex: 0 0 auto;
+    }
+    .canvas-area.mobile-collapsed .svg-viewport {
+      display: none;
+    }
+
+    .sidebar {
+      order: 2;
+      width: 100%;
+      flex: 1;
+      border-right: none;
+    }
+
+    .mobile-only-btn {
+      display: inline-flex;
+    }
+
+    .svg-viewport {
+      padding: 12px;
+    }
+
+    /* Prevent iOS Safari auto-zoom on form focus */
+    input[type="text"], input[type="number"], select {
+      font-size: 16px;
+    }
+    .canvas-toolbar select {
+      font-size: 12px;
+      padding: 4px 6px;
+    }
+    .toolbar-label {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🚆 路線図メーカー Pro</span>
+    <span class="brand-badge">SVG / PNG</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-dark" onclick="openMatrixModal()">📋 停車表</button>
+    <button class="btn btn-dark" onclick="exportSVG()">SVG</button>
+    <button class="btn btn-primary" onclick="exportPNG()">⬇ PNG保存</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- Left/Bottom Sidebar -->
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="routes" onclick="switchTab('routes')">路線・駅</button>
+      <button class="tab-btn" data-tab="station" onclick="switchTab('station')">駅編集</button>
+      <button class="tab-btn" data-tab="types" onclick="switchTab('types')">種別</button>
+      <button class="tab-btn" data-tab="transfers" onclick="switchTab('transfers')">乗換辞書</button>
+      <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">設定</button>
+    </div>
+
+    <div class="sidebar-content" id="sidebarContent"></div>
+  </aside>
+
+  <!-- Right/Top Canvas -->
+  <main class="canvas-area" id="canvasArea">
+    <div class="canvas-toolbar">
+      <div class="toolbar-group">
+        <button class="btn btn-xs mobile-only-btn" id="mobilePreviewToggleBtn" onclick="cycleMobilePreview()">📐 表示サイズ切替</button>
+        <span class="toolbar-label" style="font-weight:600; color:#475569;">形式:</span>
+        <select id="toolbarDisplayMode" style="width:auto;" onchange="changeSetting('displayMode', this.value)">
+          <option value="multiline">マルチライン</option>
+          <option value="simple">シンプル1本線</option>
+        </select>
+        <span class="toolbar-label" style="font-weight:600; color:#475569;">駅名:</span>
+        <select id="toolbarOrientation" style="width:auto;" onchange="changeSetting('stationNameOrientation', this.value)">
+          <option value="vertical">縦書き</option>
+          <option value="horizontal">横書き</option>
+          <option value="diagonal">斜め45°</option>
+        </select>
+      </div>
+      <div class="toolbar-group">
+        <span style="font-weight:600; color:#475569;">駅間:</span>
+        <input type="range" min="75" max="170" step="5" id="colWidthSlider" style="width:70px;" oninput="changeSetting('colWidth', Number(this.value))">
+        <span style="font-weight:600; color:#475569;">拡大:</span>
+        <input type="range" min="0.4" max="1.6" step="0.05" id="zoomSlider" style="width:70px;" oninput="setZoom(Number(this.value))">
+        <span id="zoomLabel" style="min-width:34px; font-weight:600;">100%</span>
+      </div>
+    </div>
+
+    <div class="svg-viewport">
+      <div class="svg-card" id="svgContainer">
+        <svg id="routeMapSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Matrix Modal -->
+<div class="modal-backdrop" id="matrixModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📋 停車駅マトリクス一括編集</span>
+      <button class="btn btn-sm" onclick="closeModal('matrixModal')">✕ 閉じる</button>
+    </div>
+    <div class="modal-body" id="matrixModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeModal('matrixModal')">完了</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Transfer Preset Modal -->
+<div class="modal-backdrop" id="transferModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <span id="transferModalTitle">乗り換え路線の登録</span>
+      <button class="btn btn-sm" onclick="closeModal('transferModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="trEditId">
+      <div class="form-group">
+        <label class="field-label">路線名</label>
+        <input type="text" id="trEditName" placeholder="例：JR山手線">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="field-label">路線記号 / 略称 (1〜3文字)</label>
+          <input type="text" id="trEditSymbol" placeholder="例：JY" maxlength="4">
+        </div>
+        <div class="form-group">
+          <label class="field-label">路線カラー</label>
+          <div class="form-row">
+            <input type="color" id="trEditColor" value="#80c342">
+            <input type="text" id="trEditColorText" value="#80c342" oninput="document.getElementById('trEditColor').value=this.value">
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="field-label">バッジデザイン</label>
+        <select id="trEditShape">
+          <option value="square">角丸四角（塗りつぶし）</option>
+          <option value="circle">丸形（メトロ・地下鉄風）</option>
+          <option value="outline">白抜き枠線（ナンバリング枠風）</option>
+        </select>
+      </div>
+      <div class="hint-box" style="margin-bottom:0;">
+        ここで登録した乗り換え路線は自動保存され、駅編集画面から<strong>ワンクリックで何度でも呼び出せます</strong>。
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('transferModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveTransferPreset()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="jsonImportInput" accept=".json" style="display:none;" onchange="handleJsonImport(event)">
+
+<script>
+// ==========================================
+// 1. State & Default Data
+// ==========================================
+const STORAGE_STATE_KEY = "routemap_pro_state_v1";
+const STORAGE_TRANSFERS_KEY = "routemap_pro_transfers_v1";
+
+function uid(prefix = "id") {
+  return prefix + "_" + Math.random().toString(36).slice(2, 9);
+}
+
+const DEFAULT_TRANSFERS = [
+  { id: "tr_jy", name: "JR山手線", symbol: "JY", color: "#80c342", shape: "square" },
+  { id: "tr_jc", name: "JR中央線", symbol: "JC", color: "#f15a22", shape: "square" },
+  { id: "tr_g",  name: "東京メトロ銀座線", symbol: "G", color: "#ff9500", shape: "outline" },
+  { id: "tr_m",  name: "東京メトロ丸ノ内線", symbol: "M", color: "#f62e36", shape: "outline" },
+  { id: "tr_ty", name: "東急東横線", symbol: "TY", color: "#da0442", shape: "square" },
+  { id: "tr_sh", name: "新幹線", symbol: "新", color: "#003399", shape: "circle" },
+  { id: "tr_kk", name: "京急線", symbol: "KK", color: "#00bfff", shape: "square" },
+  { id: "tr_oe", name: "都営大江戸線", symbol: "E", color: "#b6007a", shape: "outline" }
+];
+
+function createDefaultState() {
+  const isMobile = window.innerWidth <= 860;
+  return {
+    projectTitle: "新東京電鉄 路線図",
+    projectSubtitle: "Shin-Tokyo Railway Network",
+    displayMode: "multiline",
+    stationNameOrientation: "vertical",
+    colWidth: 105,
+    showLegend: true,
+    showStationNumbers: true,
+    zoom: isMobile ? 0.65 : 1.0,
+    trainTypes: [
+      { id: "t_local", name: "各駅停車", shortName: "各停", color: "#0072bc", lineStyle: "solid" },
+      { id: "t_rapid", name: "急行", shortName: "急行", color: "#f39800", lineStyle: "solid" },
+      { id: "t_ltd",   name: "特急", shortName: "特急", color: "#e60012", lineStyle: "solid" }
+    ],
+    routes: [
+      {
+        id: "r_through_s",
+        type: "through_start",
+        name: "都心メトロ線（直通）",
+        color: "#00a0e9",
+        lineStyle: "dashed",
+        prefix: "CM",
+        digits: 2,
+        startNumber: 8,
+        branchFromRouteId: null,
+        branchFromStationId: null,
+        laneOffset: 0,
+        activeTypeIds: ["t_local", "t_rapid"]
+      },
+      {
+        id: "r_main",
+        type: "main",
+        name: "新東京本線",
+        color: "#0072bc",
+        lineStyle: "solid",
+        prefix: "ST",
+        digits: 2,
+        startNumber: 1,
+        branchFromRouteId: null,
+        branchFromStationId: null,
+        laneOffset: 0,
+        activeTypeIds: ["t_local", "t_rapid", "t_ltd"]
+      },
+      {
+        id: "r_branch_1",
+        type: "branch",
+        name: "臨海空港支線",
+        color: "#009944",
+        lineStyle: "solid",
+        prefix: "AP",
+        digits: 2,
+        startNumber: 1,
+        branchFromRouteId: "r_main",
+        branchFromStationId: "s_m3",
+        laneOffset: 1,
+        activeTypeIds: ["t_local", "t_ltd"]
+      }
+    ],
+    stations: [
+      { id: "s_ts1", routeId: "r_through_s", name: "大手町公園", subName: "Otemachi Park", code: "CM08", customCode: false, stoppingTypeIds: ["t_local", "t_rapid"], transfers: ["tr_g", "tr_m"] },
+      { id: "s_ts2", routeId: "r_through_s", name: "都心ゲート", subName: "Toshin Gate", code: "CM09", customCode: false, stoppingTypeIds: ["t_local"], transfers: [] },
+      { id: "s_m1", routeId: "r_main", name: "新東京ターミナル", subName: "Shin-Tokyo", code: "ST01", customCode: false, stoppingTypeIds: ["t_local", "t_rapid", "t_ltd"], transfers: ["tr_jy", "tr_jc", "tr_sh"] },
+      { id: "s_m2", routeId: "r_main", name: "南銀座", subName: "Minami-Ginza", code: "ST02", customCode: false, stoppingTypeIds: ["t_local"], transfers: ["tr_oe"] },
+      { id: "s_m3", routeId: "r_main", name: "海浜ジャンクション", subName: "Kaihin Jct", code: "ST03", customCode: false, stoppingTypeIds: ["t_local", "t_rapid", "t_ltd"], transfers: ["tr_ty"] },
+      { id: "s_m4", routeId: "r_main", name: "桜ヶ丘", subName: "Sakuragaoka", code: "ST04", customCode: false, stoppingTypeIds: ["t_local", "t_rapid"], transfers: [] },
+      { id: "s_m5", routeId: "r_main", name: "富士見台", subName: "Fujimidai", code: "ST05", customCode: false, stoppingTypeIds: ["t_local"], transfers: [] },
+      { id: "s_m6", routeId: "r_main", name: "新鎌倉中央", subName: "Shin-Kamakura", code: "ST06", customCode: false, stoppingTypeIds: ["t_local", "t_rapid", "t_ltd"], transfers: ["tr_kk"] },
+      { id: "s_b1", routeId: "r_branch_1", name: "ベイサイドパーク", subName: "Bayside Park", code: "AP01", customCode: false, stoppingTypeIds: ["t_local"], transfers: [] },
+      { id: "s_b2", routeId: "r_branch_1", name: "国際空港ターミナル", subName: "Int'l Airport", code: "AP02", customCode: false, stoppingTypeIds: ["t_local", "t_ltd"], transfers: ["tr_kk"] }
+    ]
+  };
+}
+
+let state = loadState();
+let transferRegistry = loadTransfers();
+
+let ui = {
+  activeTab: "routes",
+  selectedRouteId: state.routes.find(r => r.type === "main")?.id || state.routes[0]?.id,
+  selectedStationId: state.stations[2]?.id || state.stations[0]?.id,
+  pendingTransferAttachStationId: null,
+  mobilePreviewMode: "normal" // "normal" | "tall" | "collapsed"
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_STATE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.routes) && Array.isArray(parsed.stations)) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return createDefaultState();
+}
+
+function loadTransfers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_TRANSFERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_TRANSFERS));
+}
+
+function saveAll() {
+  try {
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_TRANSFERS_KEY, JSON.stringify(transferRegistry));
+  } catch (e) {}
+}
+
+function updateAndRender() {
+  saveAll();
+  syncToolbar();
+  renderSidebar();
+  renderSVG();
+}
+
+// Mobile preview height toggle
+function cycleMobilePreview() {
+  const area = document.getElementById("canvasArea");
+  const btn = document.getElementById("mobilePreviewToggleBtn");
+  area.classList.remove("mobile-tall", "mobile-collapsed");
+  if (ui.mobilePreviewMode === "normal") {
+    ui.mobilePreviewMode = "tall";
+    area.classList.add("mobile-tall");
+    btn.textContent = "📐 大きく表示中";
+  } else if (ui.mobilePreviewMode === "tall") {
+    ui.mobilePreviewMode = "collapsed";
+    area.classList.add("mobile-collapsed");
+    btn.textContent = "📐 プレビュー開く";
+  } else {
+    ui.mobilePreviewMode = "normal";
+    btn.textContent = "📐 表示サイズ切替";
+  }
+}
+
+// ==========================================
+// 2. Helper Utilities
+// ==========================================
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getRouteStations(routeId) { return state.stations.filter(s => s.routeId === routeId); }
+function getRouteById(routeId) { return state.routes.find(r => r.id === routeId); }
+function getStationById(stationId) { return state.stations.find(s => s.id === stationId); }
+function getTransferById(trId) { return transferRegistry.find(t => t.id === trId); }
+
+function renumberRouteStations(routeId, forceAll = true) {
+  const route = getRouteById(routeId);
+  if (!route) return;
+  const list = getRouteStations(routeId);
+  const start = Number(route.startNumber) || 1;
+  const digits = Number(route.digits) || 2;
+  list.forEach((st, idx) => {
+    if (forceAll || !st.customCode) {
+      const numStr = String(start + idx).padStart(digits, "0");
+      st.code = (route.prefix || "") + numStr;
+      st.customCode = false;
+    }
+  });
+}
+
+// ==========================================
+// 3. UI Rendering (Sidebar & Toolbar)
+// ==========================================
+function switchTab(tabName) {
+  ui.activeTab = tabName;
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tab === tabName);
+  });
+  renderSidebar();
+}
+
+function syncToolbar() {
+  document.getElementById("toolbarDisplayMode").value = state.displayMode;
+  document.getElementById("toolbarOrientation").value = state.stationNameOrientation;
+  document.getElementById("colWidthSlider").value = state.colWidth;
+  document.getElementById("zoomSlider").value = state.zoom;
+  document.getElementById("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+  document.getElementById("svgContainer").style.transform = `scale(${state.zoom})`;
+}
+
+function changeSetting(key, value) {
+  state[key] = value;
+  updateAndRender();
+}
+
+function setZoom(val) {
+  state.zoom = val;
+  syncToolbar();
+  saveAll();
+}
+
+function renderSidebar() {
+  const el = document.getElementById("sidebarContent");
+  if (ui.activeTab === "routes") el.innerHTML = renderRoutesTab();
+  else if (ui.activeTab === "station") el.innerHTML = renderStationTab();
+  else if (ui.activeTab === "types") el.innerHTML = renderTypesTab();
+  else if (ui.activeTab === "transfers") el.innerHTML = renderTransfersTab();
+  else if (ui.activeTab === "settings") el.innerHTML = renderSettingsTab();
+}
+
+function renderRoutesTab() {
+  const selRoute = getRouteById(ui.selectedRouteId) || state.routes[0];
+  if (!selRoute) return "";
+  ui.selectedRouteId = selRoute.id;
+  const stations = getRouteStations(selRoute.id);
+
+  const routeTypeLabels = {
+    main: "本線",
+    branch: "支線",
+    through_start: "起点直通",
+    through_end: "終点直通"
+  };
+
+  let routesHtml = state.routes.map(r => {
+    const isSel = r.id === selRoute.id;
+    const count = getRouteStations(r.id).length;
+    return `
+      <div class="list-item ${isSel ? "selected" : ""}" onclick="selectRoute('${r.id}')">
+        <div class="list-item-main">
+          <span class="color-dot" style="background:${esc(r.color)}"></span>
+          <span class="route-tag ${r.type}">${routeTypeLabels[r.type] || r.type}</span>
+          <span class="item-title">${esc(r.name)}</span>
+          <span class="item-sub">(${count}駅)</span>
+        </div>
+        <div class="item-actions" onclick="event.stopPropagation()">
+          ${r.type !== "main" ? `<button class="btn btn-xs btn-danger" title="路線削除" onclick="deleteRoute('${r.id}')">✕</button>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  let branchOptionsHtml = "";
+  if (selRoute.type === "branch") {
+    const otherStations = state.stations.filter(s => s.routeId !== selRoute.id);
+    branchOptionsHtml = `
+      <div class="form-group">
+        <label class="field-label">分岐元の駅（どの駅から枝分かれするか）</label>
+        <select onchange="updateRouteProp('${selRoute.id}', 'branchFromStationId', this.value)">
+          ${otherStations.map(s => {
+            const pr = getRouteById(s.routeId);
+            return `<option value="${s.id}" ${s.id === selRoute.branchFromStationId ? "selected" : ""}>[${esc(pr?.name)}] ${esc(s.name)}</option>`;
+          }).join("")}
+        </select>
+      </div>
+    `;
+  }
+
+  let laneOffsetHtml = "";
+  if (selRoute.type !== "main") {
+    laneOffsetHtml = `
+      <div class="form-group">
+        <label class="field-label">配置レーン（上下位置）</label>
+        <select onchange="updateRouteProp('${selRoute.id}', 'laneOffset', Number(this.value))">
+          <option value="-2" ${selRoute.laneOffset === -2 ? "selected" : ""}>上側 2段目</option>
+          <option value="-1" ${selRoute.laneOffset === -1 ? "selected" : ""}>上側 1段目</option>
+          ${selRoute.type !== "branch" ? `<option value="0" ${selRoute.laneOffset === 0 ? "selected" : ""}>本線と同じ高さ (直通直線)</option>` : ""}
+          <option value="1" ${selRoute.laneOffset === 1 ? "selected" : ""}>下側 1段目</option>
+          <option value="2" ${selRoute.laneOffset === 2 ? "selected" : ""}>下側 2段目</option>
+          <option value="3" ${selRoute.laneOffset === 3 ? "selected" : ""}>下側 3段目</option>
+        </select>
+      </div>
+    `;
+  }
+
+  const activeTypeToggles = state.trainTypes.map(t => {
+    const active = (selRoute.activeTypeIds || []).includes(t.id);
+    return `
+      <div class="type-chip ${active ? "active" : ""}"
+           style="${active ? `background:${esc(t.color)};` : ""}"
+           onclick="toggleRouteActiveType('${selRoute.id}', '${t.id}')">
+        <span class="color-dot" style="background:${active ? "#fff" : esc(t.color)}"></span>
+        ${esc(t.name)}
+      </div>
+    `;
+  }).join("");
+
+  const stationsHtml = stations.map((st, idx) => {
+    const isSel = st.id === ui.selectedStationId;
+    const trBadges = (st.transfers || []).map(trId => {
+      const tr = getTransferById(trId);
+      return tr ? `<span class="color-dot" style="background:${esc(tr.color)}; width:8px; height:8px;" title="${esc(tr.name)}"></span>` : "";
+    }).join("");
+    return `
+      <div class="list-item ${isSel ? "selected" : ""}" onclick="selectStationAndEdit('${st.id}', false)">
+        <div class="list-item-main">
+          ${state.showStationNumbers && st.code ? `<span class="code-pill" style="border-color:${esc(selRoute.color)}">${esc(st.code)}</span>` : ""}
+          <span class="item-title">${esc(st.name)}</span>
+          <div style="display:flex; gap:2px; align-items:center;">${trBadges}</div>
+        </div>
+        <div class="item-actions" onclick="event.stopPropagation()">
+          <button class="btn btn-xs" title="詳細編集" onclick="selectStationAndEdit('${st.id}', true)">✎</button>
+          <button class="btn btn-xs" ${idx === 0 ? "disabled" : ""} onclick="moveStationInRoute('${st.id}', -1)">↑</button>
+          <button class="btn btn-xs" ${idx === stations.length - 1 ? "disabled" : ""} onclick="moveStationInRoute('${st.id}', 1)">↓</button>
+          <button class="btn btn-xs btn-danger" onclick="deleteStation('${st.id}')">✕</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="section">
+      <div class="section-title">
+        <span>系統・路線構成</span>
+        <div style="display:flex; gap:4px;">
+          <button class="btn btn-xs" onclick="addNewRoute('branch')">＋支線</button>
+          <button class="btn btn-xs" onclick="addNewRoute('through_start')">＋起点直通</button>
+          <button class="btn btn-xs" onclick="addNewRoute('through_end')">＋終点直通</button>
+        </div>
+      </div>
+      ${routesHtml}
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>選択路線の設定：${esc(selRoute.name)}</span>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2;">
+          <label class="field-label">路線・系統名</label>
+          <input type="text" value="${esc(selRoute.name)}" oninput="updateRouteProp('${selRoute.id}', 'name', this.value, true)">
+        </div>
+        <div class="form-group" style="flex:0.8;">
+          <label class="field-label">路線色</label>
+          <input type="color" style="width:100%;" value="${esc(selRoute.color)}" oninput="updateRouteProp('${selRoute.id}', 'color', this.value)">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="field-label">線のスタイル</label>
+          <select onchange="updateRouteProp('${selRoute.id}', 'lineStyle', this.value)">
+            <option value="solid" ${selRoute.lineStyle === "solid" ? "selected" : ""}>実線（標準）</option>
+            <option value="dashed" ${selRoute.lineStyle === "dashed" ? "selected" : ""}>破線（直通・計画線など）</option>
+          </select>
+        </div>
+        ${branchOptionsHtml ? "" : `<div></div>`}
+      </div>
+      ${branchOptionsHtml}
+      ${laneOffsetHtml}
+
+      <div class="form-group">
+        <label class="field-label">駅ナンバリング設定</label>
+        <div class="form-row">
+          <input type="text" placeholder="記号" value="${esc(selRoute.prefix)}" oninput="updateRouteProp('${selRoute.id}', 'prefix', this.value, true)">
+          <input type="number" min="1" placeholder="開始" value="${selRoute.startNumber}" oninput="updateRouteProp('${selRoute.id}', 'startNumber', Number(this.value), true)">
+          <select onchange="updateRouteProp('${selRoute.id}', 'digits', Number(this.value))">
+            <option value="1" ${selRoute.digits === 1 ? "selected" : ""}>1桁</option>
+            <option value="2" ${selRoute.digits === 2 ? "selected" : ""}>2桁</option>
+            <option value="3" ${selRoute.digits === 3 ? "selected" : ""}>3桁</option>
+          </select>
+          <button class="btn btn-sm btn-primary" style="flex:1.4; white-space:nowrap;" onclick="applyRenumber('${selRoute.id}')">再採番</button>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="field-label">この区間を走る種別（マルチライン表示用）</label>
+        <div class="type-toggle-grid">${activeTypeToggles}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>駅リスト (${stations.length}駅)</span>
+        <button class="btn btn-xs btn-primary" onclick="addStationToRoute('${selRoute.id}')">＋ 駅を追加</button>
+      </div>
+      ${stationsHtml || `<div class="item-sub">駅がありません。</div>`}
+    </div>
+  `;
+}
+
+function renderStationTab() {
+  const st = getStationById(ui.selectedStationId) || state.stations[0];
+  if (!st) return `<div class="hint-box">駅がありません。「路線・駅」タブから駅を追加してください。</div>`;
+  ui.selectedStationId = st.id;
+  const route = getRouteById(st.routeId);
+
+  const stopChips = state.trainTypes.map(t => {
+    const stops = (st.stoppingTypeIds || []).includes(t.id);
+    return `
+      <div class="type-chip ${stops ? "active" : ""}"
+           style="${stops ? `background:${esc(t.color)};` : ""}"
+           onclick="toggleStationStop('${st.id}', '${t.id}')">
+        <span class="color-dot" style="background:${stops ? "#fff" : esc(t.color)}"></span>
+        ${esc(t.name)} ${stops ? "停車" : "通過"}
+      </div>
+    `;
+  }).join("");
+
+  const attachedTransfers = (st.transfers || []).map((trId, idx) => {
+    const tr = getTransferById(trId);
+    if (!tr) return "";
+    const outlineStyle = tr.shape === "outline" ? `color:${esc(tr.color)}; border-color:${esc(tr.color)};` : `background:${esc(tr.color)};`;
+    return `
+      <div class="list-item" style="padding:5px 8px; cursor:default;">
+        <div class="list-item-main">
+          <span class="tr-badge-mini ${tr.shape}" style="${outlineStyle}">${esc(tr.symbol)}</span>
+          <span class="item-title" style="font-size:12px;">${esc(tr.name)}</span>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-xs" ${idx === 0 ? "disabled" : ""} onclick="moveStationTransfer('${st.id}', ${idx}, -1)">↑</button>
+          <button class="btn btn-xs" ${idx === st.transfers.length - 1 ? "disabled" : ""} onclick="moveStationTransfer('${st.id}', ${idx}, 1)">↓</button>
+          <button class="btn btn-xs btn-danger" onclick="toggleStationTransfer('${st.id}', '${tr.id}')">✕</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const paletteHtml = transferRegistry.map(tr => {
+    const isAttached = (st.transfers || []).includes(tr.id);
+    const outlineStyle = tr.shape === "outline" ? `color:${esc(tr.color)}; border-color:${esc(tr.color)};` : `background:${esc(tr.color)};`;
+    return `
+      <button class="transfer-preset-btn ${isAttached ? "attached" : ""}" onclick="toggleStationTransfer('${st.id}', '${tr.id}')" title="ワンクリックで追加/解除">
+        <span class="tr-badge-mini ${tr.shape}" style="${outlineStyle}">${esc(tr.symbol)}</span>
+        <span class="tr-name-mini">${esc(tr.name)}</span>
+      </button>
+    `;
+  }).join("");
+
+  return `
+    <div class="hint-box">
+      路線図上の駅をタップしても、この画面で素早く編集できます。<br>
+      所属路線：<strong>${esc(route?.name || "")}</strong>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>駅の基本情報</span>
+        <button class="btn btn-xs btn-primary" onclick="addStationAfter('${st.id}')">＋ この後に駅を追加</button>
+      </div>
+      <div class="form-group">
+        <label class="field-label">駅名</label>
+        <input type="text" value="${esc(st.name)}" oninput="updateStationProp('${st.id}', 'name', this.value)">
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:1.6;">
+          <label class="field-label">英語表記 / サブ名</label>
+          <input type="text" value="${esc(st.subName || "")}" placeholder="例：Shinjuku" oninput="updateStationProp('${st.id}', 'subName', this.value)">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label class="field-label">駅番号 (手動変更可)</label>
+          <input type="text" value="${esc(st.code || "")}" oninput="updateStationCode('${st.id}', this.value)">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>停車種別（タップで停車/通過を切替）</span>
+      </div>
+      <div class="type-toggle-grid">${stopChips}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>この駅の乗り換え路線 (${(st.transfers || []).length})</span>
+      </div>
+      ${attachedTransfers || `<div class="item-sub" style="margin-bottom:8px;">乗り換え路線はありません。下の登録リストからワンタップで追加できます。</div>`}
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>⚡ 登録済み乗り換え (ワンタップ追加)</span>
+        <button class="btn btn-xs btn-primary" onclick="openTransferModal(null, '${st.id}')">＋ 新規登録＆追加</button>
+      </div>
+      <div class="transfer-palette">
+        ${paletteHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderTypesTab() {
+  const listHtml = state.trainTypes.map((t, idx) => `
+    <div class="list-item" style="cursor:default; flex-direction:column; align-items:stretch;">
+      <div class="form-row" style="margin-bottom:6px;">
+        <input type="color" value="${esc(t.color)}" oninput="updateTrainType('${t.id}', 'color', this.value)">
+        <input type="text" value="${esc(t.name)}" placeholder="種別名" oninput="updateTrainType('${t.id}', 'name', this.value, true)">
+        <input type="text" value="${esc(t.shortName)}" placeholder="略称" style="max-width:75px;" oninput="updateTrainType('${t.id}', 'shortName', this.value, true)">
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <select style="width:auto; padding:4px 8px;" onchange="updateTrainType('${t.id}', 'lineStyle', this.value)">
+          <option value="solid" ${t.lineStyle === "solid" ? "selected" : ""}>実線</option>
+          <option value="dashed" ${t.lineStyle === "dashed" ? "selected" : ""}>破線</option>
+        </select>
+        <div class="item-actions">
+          <button class="btn btn-xs" ${idx === 0 ? "disabled" : ""} onclick="moveTrainType(${idx}, -1)">↑</button>
+          <button class="btn btn-xs" ${idx === state.trainTypes.length - 1 ? "disabled" : ""} onclick="moveTrainType(${idx}, 1)">↓</button>
+          <button class="btn btn-xs btn-danger" ${state.trainTypes.length <= 1 ? "disabled" : ""} onclick="deleteTrainType('${t.id}')">削除</button>
+        </div>
+      </div>
+    </div>
+  `).join("");
+
+  return `
+    <div class="hint-box">
+      上部の「📋 停車表」ボタンから、全駅×全種別の停車パターンを一括チェックできます。
+    </div>
+    <div class="section">
+      <div class="section-title">
+        <span>種別一覧 (${state.trainTypes.length})</span>
+        <button class="btn btn-xs btn-primary" onclick="addTrainType()">＋ 種別を追加</button>
+      </div>
+      ${listHtml}
+    </div>
+  `;
+}
+
+function renderTransfersTab() {
+  const listHtml = transferRegistry.map(tr => {
+    const outlineStyle = tr.shape === "outline" ? `color:${esc(tr.color)}; border-color:${esc(tr.color)};` : `background:${esc(tr.color)};`;
+    return `
+      <div class="list-item" style="cursor:default;">
+        <div class="list-item-main">
+          <span class="tr-badge-mini ${tr.shape}" style="${outlineStyle}">${esc(tr.symbol)}</span>
+          <span class="item-title">${esc(tr.name)}</span>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-xs" onclick="openTransferModal('${tr.id}')">編集</button>
+          <button class="btn btn-xs btn-danger" onclick="deleteTransferPreset('${tr.id}')">削除</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="hint-box">
+      ここへ登録した路線は自動保存され、別の路線図を作るときも<strong>「駅編集」からワンタップで呼び出せます</strong>。
+    </div>
+    <div class="section">
+      <div class="section-title">
+        <span>乗り換え路線マスタ (${transferRegistry.length}件)</span>
+        <button class="btn btn-xs btn-primary" onclick="openTransferModal()">＋ 新規登録</button>
+      </div>
+      ${listHtml}
+    </div>
+    <div class="section">
+      <button class="btn btn-sm" onclick="resetDefaultTransfers()">初期サンプルの乗り換え路線を追加復元</button>
+    </div>
+  `;
+}
+
+function renderSettingsTab() {
+  return `
+    <div class="section">
+      <div class="section-title"><span>路線図タイトル・表記</span></div>
+      <div class="form-group">
+        <label class="field-label">路線図タイトル</label>
+        <input type="text" value="${esc(state.projectTitle)}" oninput="updateTitleProp('projectTitle', this.value)">
+      </div>
+      <div class="form-group">
+        <label class="field-label">サブタイトル（英語など）</label>
+        <input type="text" value="${esc(state.projectSubtitle)}" oninput="updateTitleProp('projectSubtitle', this.value)">
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; padding:4px 0;">
+          <input type="checkbox" style="width:18px; height:18px;" ${state.showStationNumbers ? "checked" : ""} onchange="changeSetting('showStationNumbers', this.checked)">
+          駅番号（ナンバリング）を表示する
+        </label>
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; padding:4px 0;">
+          <input type="checkbox" style="width:18px; height:18px;" ${state.showLegend ? "checked" : ""} onchange="changeSetting('showLegend', this.checked)">
+          種別凡例（レジェンド）を右上に表示する
+        </label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><span>データの保存・リセット</span></div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn" onclick="exportJSON()">💾 路線図データ(JSON)を書き出す</button>
+        <button class="btn" onclick="document.getElementById('jsonImportInput').click()">📂 路線図データ(JSON)を読み込む</button>
+        <button class="btn" onclick="loadSampleProject()">🔄 初期サンプル路線図に戻す</button>
+        <button class="btn btn-danger" onclick="createBlankProject()">🗑 白紙の新規路線図を作成</button>
+      </div>
+    </div>
+  `;
+}
+
+// ==========================================
+// 4. Data Mutation Handlers
+// ==========================================
+function selectRoute(routeId) {
+  ui.selectedRouteId = routeId;
+  const list = getRouteStations(routeId);
+  if (list.length > 0 && !list.find(s => s.id === ui.selectedStationId)) {
+    ui.selectedStationId = list[0].id;
+  }
+  renderSidebar();
+  renderSVG();
+}
+
+function selectStationAndEdit(stationId, switchToStationTab = true) {
+  ui.selectedStationId = stationId;
+  const st = getStationById(stationId);
+  if (st) ui.selectedRouteId = st.routeId;
+  if (switchToStationTab) switchTab("station");
+  else renderSidebar();
+  renderSVG();
+}
+
+function addNewRoute(type) {
+  const mainRoute = state.routes.find(r => r.type === "main");
+  const mainStations = mainRoute ? getRouteStations(mainRoute.id) : [];
+  const defaultBranchSt = mainStations[Math.floor(mainStations.length / 2)] || mainStations[0];
+
+  let laneOffset = 0;
+  if (type === "branch") {
+    const used = new Set(state.routes.map(r => r.laneOffset));
+    laneOffset = 1;
+    while (used.has(laneOffset)) laneOffset++;
+  }
+
+  const labels = { branch: "新規支線", through_start: "起点直通路線", through_end: "終点直通路線" };
+  const colors = { branch: "#009944", through_start: "#8f76d6", through_end: "#a855f7" };
+  const newRoute = {
+    id: uid("r"),
+    type,
+    name: labels[type],
+    color: colors[type],
+    lineStyle: type === "branch" ? "solid" : "dashed",
+    prefix: type === "branch" ? "BR" : "TH",
+    digits: 2,
+    startNumber: 1,
+    branchFromRouteId: mainRoute?.id || null,
+    branchFromStationId: type === "branch" ? (defaultBranchSt?.id || null) : null,
+    laneOffset,
+    activeTypeIds: [state.trainTypes[0]?.id].filter(Boolean)
+  };
+
+  if (type === "through_start") state.routes.unshift(newRoute);
+  else state.routes.push(newRoute);
+
+  const s1 = {
+    id: uid("s"), routeId: newRoute.id,
+    name: type === "branch" ? "新支線駅1" : "直通駅1",
+    subName: "Station 1", code: newRoute.prefix + "01", customCode: false,
+    stoppingTypeIds: [...newRoute.activeTypeIds], transfers: []
+  };
+  const s2 = {
+    id: uid("s"), routeId: newRoute.id,
+    name: type === "branch" ? "新支線終点" : "直通駅2",
+    subName: "Station 2", code: newRoute.prefix + "02", customCode: false,
+    stoppingTypeIds: [...newRoute.activeTypeIds], transfers: []
+  };
+  state.stations.push(s1, s2);
+  ui.selectedRouteId = newRoute.id;
+  ui.selectedStationId = s1.id;
+  updateAndRender();
+}
+
+function deleteRoute(routeId) {
+  const r = getRouteById(routeId);
+  if (!r || r.type === "main") return;
+  if (!confirm(`「${r.name}」と所属する駅をすべて削除しますか？`)) return;
+  const deletedStationIds = new Set(getRouteStations(routeId).map(s => s.id));
+  state.stations = state.stations.filter(s => s.routeId !== routeId);
+  state.routes = state.routes.filter(x => x.id !== routeId);
+
+  const mainRoute = state.routes.find(x => x.type === "main");
+  const fallbackSt = mainRoute ? getRouteStations(mainRoute.id)[0] : state.stations[0];
+  state.routes.forEach(x => {
+    if (x.branchFromStationId && deletedStationIds.has(x.branchFromStationId)) {
+      x.branchFromStationId = fallbackSt?.id || null;
+    }
+  });
+
+  ui.selectedRouteId = mainRoute?.id || state.routes[0]?.id;
+  ui.selectedStationId = state.stations[0]?.id;
+  updateAndRender();
+}
+
+function updateRouteProp(routeId, prop, value, skipSidebar = false) {
+  const r = getRouteById(routeId);
+  if (!r) return;
+  r[prop] = value;
+  saveAll();
+  renderSVG();
+  if (!skipSidebar) renderSidebar();
+}
+
+function applyRenumber(routeId) {
+  renumberRouteStations(routeId, true);
+  updateAndRender();
+}
+
+function toggleRouteActiveType(routeId, typeId) {
+  const r = getRouteById(routeId);
+  if (!r) return;
+  if (!r.activeTypeIds) r.activeTypeIds = [];
+  const idx = r.activeTypeIds.indexOf(typeId);
+  if (idx >= 0) r.activeTypeIds.splice(idx, 1);
+  else r.activeTypeIds.push(typeId);
+  updateAndRender();
+}
+
+function addStationToRoute(routeId) {
+  const r = getRouteById(routeId);
+  if (!r) return;
+  const count = getRouteStations(routeId).length;
+  const newSt = {
+    id: uid("s"), routeId,
+    name: `新駅${count + 1}`, subName: `New Station ${count + 1}`,
+    code: "", customCode: false,
+    stoppingTypeIds: [state.trainTypes[0]?.id].filter(Boolean), transfers: []
+  };
+  state.stations.push(newSt);
+  renumberRouteStations(routeId, false);
+  ui.selectedStationId = newSt.id;
+  updateAndRender();
+}
+
+function addStationAfter(stationId) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  const globalIdx = state.stations.findIndex(s => s.id === stationId);
+  const newSt = {
+    id: uid("s"), routeId: st.routeId,
+    name: "新しい駅", subName: "New Station",
+    code: "", customCode: false,
+    stoppingTypeIds: [state.trainTypes[0]?.id].filter(Boolean), transfers: []
+  };
+  state.stations.splice(globalIdx + 1, 0, newSt);
+  renumberRouteStations(st.routeId, false);
+  ui.selectedStationId = newSt.id;
+  updateAndRender();
+}
+
+function moveStationInRoute(stationId, dir) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  const routeIndices = [];
+  state.stations.forEach((s, idx) => {
+    if (s.routeId === st.routeId) routeIndices.push(idx);
+  });
+  const posInRoute = routeIndices.findIndex(idx => state.stations[idx].id === stationId);
+  const targetPos = posInRoute + dir;
+  if (targetPos < 0 || targetPos >= routeIndices.length) return;
+
+  const a = routeIndices[posInRoute];
+  const b = routeIndices[targetPos];
+  [state.stations[a], state.stations[b]] = [state.stations[b], state.stations[a]];
+  renumberRouteStations(st.routeId, false);
+  updateAndRender();
+}
+
+function deleteStation(stationId) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  if (getRouteStations(st.routeId).length <= 1) {
+    alert("路線には最低1つの駅が必要です。");
+    return;
+  }
+  state.stations = state.stations.filter(s => s.id !== stationId);
+  const remaining = getRouteStations(st.routeId)[0] || state.stations[0];
+  state.routes.forEach(r => {
+    if (r.branchFromStationId === stationId) r.branchFromStationId = remaining?.id || null;
+  });
+  renumberRouteStations(st.routeId, false);
+  if (ui.selectedStationId === stationId) ui.selectedStationId = remaining?.id || null;
+  updateAndRender();
+}
+
+function updateStationProp(stationId, prop, value) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  st[prop] = value;
+  saveAll();
+  renderSVG();
+}
+
+function updateStationCode(stationId, value) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  st.code = value;
+  st.customCode = true;
+  saveAll();
+  renderSVG();
+}
+
+function toggleStationStop(stationId, typeId) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  if (!st.stoppingTypeIds) st.stoppingTypeIds = [];
+  const idx = st.stoppingTypeIds.indexOf(typeId);
+  if (idx >= 0) st.stoppingTypeIds.splice(idx, 1);
+  else st.stoppingTypeIds.push(typeId);
+  updateAndRender();
+}
+
+function toggleStationTransfer(stationId, trId) {
+  const st = getStationById(stationId);
+  if (!st) return;
+  if (!st.transfers) st.transfers = [];
+  const idx = st.transfers.indexOf(trId);
+  if (idx >= 0) st.transfers.splice(idx, 1);
+  else st.transfers.push(trId);
+  updateAndRender();
+}
+
+function moveStationTransfer(stationId, index, dir) {
+  const st = getStationById(stationId);
+  if (!st || !st.transfers) return;
+  const target = index + dir;
+  if (target < 0 || target >= st.transfers.length) return;
+  [st.transfers[index], st.transfers[target]] = [st.transfers[target], st.transfers[index]];
+  updateAndRender();
+}
+
+function addTrainType() {
+  const colors = ["#9333ea", "#059669", "#db2777", "#0284c7", "#d97706"];
+  const newType = {
+    id: uid("t"), name: "快速", shortName: "快速",
+    color: colors[state.trainTypes.length % colors.length], lineStyle: "solid"
+  };
+  state.trainTypes.push(newType);
+  state.routes.forEach(r => { if (r.type === "main") r.activeTypeIds.push(newType.id); });
+  updateAndRender();
+}
+
+function updateTrainType(typeId, prop, value, skipSidebar = false) {
+  const t = state.trainTypes.find(x => x.id === typeId);
+  if (!t) return;
+  t[prop] = value;
+  saveAll();
+  renderSVG();
+  if (!skipSidebar) renderSidebar();
+}
+
+function moveTrainType(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= state.trainTypes.length) return;
+  [state.trainTypes[idx], state.trainTypes[target]] = [state.trainTypes[target], state.trainTypes[idx]];
+  updateAndRender();
+}
+
+function deleteTrainType(typeId) {
+  if (state.trainTypes.length <= 1) return;
+  state.trainTypes = state.trainTypes.filter(t => t.id !== typeId);
+  state.routes.forEach(r => { r.activeTypeIds = (r.activeTypeIds || []).filter(id => id !== typeId); });
+  state.stations.forEach(s => { s.stoppingTypeIds = (s.stoppingTypeIds || []).filter(id => id !== typeId); });
+  updateAndRender();
+}
+
+function updateTitleProp(prop, val) {
+  state[prop] = val;
+  saveAll();
+  renderSVG();
+}
+
+// ==========================================
+// 5. Modals (Matrix & Transfer Registry)
+// ==========================================
+function openMatrixModal() {
+  const body = document.getElementById("matrixModalBody");
+  let html = `<table class="matrix-table"><thead><tr><th>路線</th><th>駅名</th>`;
+  state.trainTypes.forEach(t => {
+    html += `<th style="color:${esc(t.color)};">${esc(t.name)}</th>`;
+  });
+  html += `</tr></thead><tbody>`;
+
+  state.routes.forEach(r => {
+    const list = getRouteStations(r.id);
+    list.forEach((st, idx) => {
+      html += `<tr>`;
+      if (idx === 0) {
+        html += `<td rowspan="${list.length}" style="font-weight:700; background:#f8fafc; border-left:4px solid ${esc(r.color)};">${esc(r.name)}</td>`;
+      }
+      html += `<td class="st-name-col">${st.code ? `<span style="color:#64748b; font-size:10px;">${esc(st.code)}</span> ` : ""}${esc(st.name)}</td>`;
+      state.trainTypes.forEach(t => {
+        const checked = (st.stoppingTypeIds || []).includes(t.id) ? "checked" : "";
+        html += `<td><input type="checkbox" class="matrix-check" ${checked} onchange="toggleStationStop('${st.id}', '${t.id}')"></td>`;
+      });
+      html += `</tr>`;
+    });
+  });
+
+  html += `</tbody></table>`;
+  body.innerHTML = html;
+  document.getElementById("matrixModal").classList.add("open");
+}
+
+function openTransferModal(trId = null, attachToStationId = null) {
+  ui.pendingTransferAttachStationId = attachToStationId;
+  const tr = trId ? getTransferById(trId) : null;
+  document.getElementById("transferModalTitle").textContent = tr ? "乗り換え路線を編集" : "新しい乗り換え路線を登録";
+  document.getElementById("trEditId").value = tr ? tr.id : "";
+  document.getElementById("trEditName").value = tr ? tr.name : "";
+  document.getElementById("trEditSymbol").value = tr ? tr.symbol : "";
+  document.getElementById("trEditColor").value = tr ? tr.color : "#2563eb";
+  document.getElementById("trEditColorText").value = tr ? tr.color : "#2563eb";
+  document.getElementById("trEditShape").value = tr ? tr.shape : "square";
+
+  document.getElementById("trEditColor").oninput = function() {
+    document.getElementById("trEditColorText").value = this.value;
+  };
+  document.getElementById("transferModal").classList.add("open");
+}
+
+function saveTransferPreset() {
+  const id = document.getElementById("trEditId").value;
+  const name = document.getElementById("trEditName").value.trim();
+  const symbol = document.getElementById("trEditSymbol").value.trim() || name.slice(0, 2);
+  const color = document.getElementById("trEditColor").value;
+  const shape = document.getElementById("trEditShape").value;
+
+  if (!name) { alert("路線名を入力してください。"); return; }
+
+  let savedId = id;
+  if (id) {
+    const existing = getTransferById(id);
+    if (existing) {
+      existing.name = name; existing.symbol = symbol;
+      existing.color = color; existing.shape = shape;
+    }
+  } else {
+    savedId = uid("tr");
+    transferRegistry.push({ id: savedId, name, symbol, color, shape });
+  }
+
+  if (ui.pendingTransferAttachStationId) {
+    const st = getStationById(ui.pendingTransferAttachStationId);
+    if (st) {
+      if (!st.transfers) st.transfers = [];
+      if (!st.transfers.includes(savedId)) st.transfers.push(savedId);
+    }
+    ui.pendingTransferAttachStationId = null;
+  }
+
+  closeModal("transferModal");
+  updateAndRender();
+}
+
+function deleteTransferPreset(trId) {
+  const tr = getTransferById(trId);
+  if (!tr) return;
+  if (!confirm(`「${tr.name}」を乗り換え辞書から削除しますか？`)) return;
+  transferRegistry = transferRegistry.filter(t => t.id !== trId);
+  state.stations.forEach(s => { if (s.transfers) s.transfers = s.transfers.filter(id => id !== trId); });
+  updateAndRender();
+}
+
+function resetDefaultTransfers() {
+  DEFAULT_TRANSFERS.forEach(def => {
+    if (!transferRegistry.some(t => t.id === def.id)) {
+      transferRegistry.push(JSON.parse(JSON.stringify(def)));
+    }
+  });
+  updateAndRender();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+// ==========================================
+// 6. SVG Route Map Renderer
+// ==========================================
+const VERT_ROTATE_CHARS = new Set(["ー", "−", "―", "‐", "～", "〜", "（", "）", "(", ")", "「", "」", "・", "：", "-", "–"]);
+
+function drawVerticalText(text, x, bottomY, fontSize, fill, fontWeight = "700") {
+  const chars = Array.from(text || "");
+  if (chars.length === 0) return "";
+  const lineH = fontSize * 1.12;
+  const startY = bottomY - (chars.length - 1) * lineH;
+  let out = "";
+  chars.forEach((ch, i) => {
+    const cy = startY + i * lineH;
+    if (VERT_ROTATE_CHARS.has(ch)) {
+      out += `<text x="${x}" y="${cy}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${fill}" text-anchor="middle" dominant-baseline="central" transform="rotate(90, ${x}, ${cy})">${esc(ch)}</text>`;
+    } else {
+      out += `<text x="${x}" y="${cy}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${fill}" text-anchor="middle" dominant-baseline="central">${esc(ch)}</text>`;
+    }
+  });
+  return out;
+}
+
+function computeLayout() {
+  const mainRoute = state.routes.find(r => r.type === "main") || state.routes[0];
+  const mainStations = mainRoute ? getRouteStations(mainRoute.id) : [];
+
+  let maxStartThrough = 0;
+  state.routes.filter(r => r.type === "through_start").forEach(r => {
+    const len = getRouteStations(r.id).length;
+    if (len > maxStartThrough) maxStartThrough = len;
+  });
+
+  const colMap = new Map();
+  const laneMap = new Map();
+
+  state.routes.filter(r => r.type === "through_start").forEach(r => {
+    const list = getRouteStations(r.id);
+    list.forEach((st, idx) => {
+      colMap.set(st.id, maxStartThrough - list.length + idx);
+      laneMap.set(st.id, r.laneOffset || 0);
+    });
+  });
+
+  if (mainRoute) {
+    mainStations.forEach((st, idx) => {
+      colMap.set(st.id, maxStartThrough + idx);
+      laneMap.set(st.id, 0);
+    });
+  }
+
+  state.routes.filter(r => r.type === "through_end").forEach(r => {
+    const list = getRouteStations(r.id);
+    list.forEach((st, idx) => {
+      colMap.set(st.id, maxStartThrough + mainStations.length + idx);
+      laneMap.set(st.id, r.laneOffset || 0);
+    });
+  });
+
+  const branchRoutes = state.routes.filter(r => r.type === "branch");
+  let progress = true;
+  let guard = 0;
+  while (progress && guard < 20) {
+    progress = false;
+    guard++;
+    branchRoutes.forEach(r => {
+      const list = getRouteStations(r.id);
+      if (list.length > 0 && colMap.has(list[0].id)) return;
+      const parentCol = colMap.get(r.branchFromStationId);
+      if (parentCol !== undefined) {
+        list.forEach((st, idx) => {
+          colMap.set(st.id, parentCol + 1 + idx);
+          laneMap.set(st.id, r.laneOffset ?? 1);
+        });
+        progress = true;
+      }
+    });
+  }
+  branchRoutes.forEach(r => {
+    getRouteStations(r.id).forEach((st, idx) => {
+      if (!colMap.has(st.id)) {
+        colMap.set(st.id, maxStartThrough + idx);
+        laneMap.set(st.id, r.laneOffset ?? 1);
+      }
+    });
+  });
+
+  let maxCol = 0;
+  colMap.forEach(c => { if (c > maxCol) maxCol = c; });
+
+  const laneSet = new Set([0]);
+  laneMap.forEach(l => laneSet.add(l));
+  state.routes.forEach(r => laneSet.add(r.laneOffset || 0));
+  const sortedLanes = Array.from(laneSet).sort((a, b) => a - b);
+
+  const laneMetrics = new Map();
+  const isMultiline = state.displayMode === "multiline";
+  const lineGap = 11;
+  const maxLines = Math.max(1, state.trainTypes.length);
+  const trackBandHeight = isMultiline ? Math.max(24, (maxLines - 1) * lineGap + 18) : 24;
+
+  sortedLanes.forEach(lane => {
+    const laneStations = state.stations.filter(s => laneMap.get(s.id) === lane);
+    let maxNameLen = 5;
+    let maxTransfers = 0;
+    let hasSubName = false;
+    laneStations.forEach(s => {
+      if ((s.name || "").length > maxNameLen) maxNameLen = s.name.length;
+      if ((s.transfers || []).length > maxTransfers) maxTransfers = s.transfers.length;
+      if (s.subName) hasSubName = true;
+    });
+
+    let topSpace = 45;
+    if (state.stationNameOrientation === "vertical") topSpace = maxNameLen * 17 + 36;
+    else if (state.stationNameOrientation === "diagonal") topSpace = maxNameLen * 11 + 48;
+    else topSpace = hasSubName ? 72 : 55;
+    if (state.showStationNumbers) topSpace += 28;
+
+    const bottomSpace = 28 + Math.max(1, maxTransfers) * 24;
+    laneMetrics.set(lane, { topSpace, trackBandHeight, bottomSpace });
+  });
+
+  const headerHeight = 95;
+  let curY = headerHeight;
+  const laneYMap = new Map();
+  sortedLanes.forEach(lane => {
+    const m = laneMetrics.get(lane);
+    const trackCenterY = curY + m.topSpace + m.trackBandHeight / 2;
+    laneYMap.set(lane, trackCenterY);
+    curY += m.topSpace + m.trackBandHeight + m.bottomSpace + 18;
+  });
+
+  const colWidth = state.colWidth || 105;
+  const padX = 85;
+  const totalWidth = Math.max(820, padX * 2 + maxCol * colWidth + (state.stationNameOrientation === "diagonal" ? 90 : 40));
+  const totalHeight = Math.max(360, curY + 20);
+
+  const stationPos = new Map();
+  state.stations.forEach(s => {
+    const col = colMap.get(s.id) ?? 0;
+    const lane = laneMap.get(s.id) ?? 0;
+    stationPos.set(s.id, { x: padX + col * colWidth, y: laneYMap.get(lane), col, lane });
+  });
+
+  return { stationPos, totalWidth, totalHeight, lineGap };
+}
+
+function renderSVG() {
+  const svg = document.getElementById("routeMapSvg");
+  const layout = computeLayout();
+  const { stationPos, totalWidth, totalHeight, lineGap } = layout;
+  const isMultiline = state.displayMode === "multiline";
+
+  svg.setAttribute("width", totalWidth);
+  svg.setAttribute("height", totalHeight);
+  svg.setAttribute("viewBox", `0 0 ${totalWidth} ${totalHeight}`);
+
+  let parts = [];
+
+  parts.push(`
+    <defs>
+      <style>
+        text { font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
+      </style>
+    </defs>
+    <rect x="0" y="0" width="${totalWidth}" height="${totalHeight}" fill="#ffffff" />
+  `);
+
+  parts.push(`
+    <rect x="0" y="0" width="${totalWidth}" height="76" fill="#f8fafc" />
+    <line x1="0" y1="76" x2="${totalWidth}" y2="76" stroke="#e2e8f0" stroke-width="1.5" />
+    <text x="28" y="36" font-size="22" font-weight="800" fill="#0f172a">${esc(state.projectTitle)}</text>
+    <text x="28" y="58" font-size="12" font-weight="600" fill="#64748b" letter-spacing="0.06em">${esc(state.projectSubtitle)}</text>
+  `);
+
+  if (state.showLegend) {
+    let lx = totalWidth - 24;
+    const ly = 38;
+    const legendItems = [...state.trainTypes].reverse();
+    legendItems.forEach(t => {
+      const labelW = t.name.length * 11 + 32;
+      lx -= labelW;
+      const dash = t.lineStyle === "dashed" ? `stroke-dasharray="5,3"` : "";
+      parts.push(`
+        <g>
+          <line x1="${lx}" y1="${ly}" x2="${lx + 20}" y2="${ly}" stroke="${esc(t.color)}" stroke-width="5" stroke-linecap="round" ${dash} />
+          <circle cx="${lx + 10}" cy="${ly}" r="3.5" fill="#fff" stroke="${esc(t.color)}" stroke-width="2" />
+          <text x="${lx + 26}" y="${ly + 4}" font-size="11.5" font-weight="700" fill="#334155">${esc(t.name)}</text>
+        </g>
+      `);
+      lx -= 12;
+    });
+  }
+
+  state.routes.filter(r => r.type === "through_start" || r.type === "through_end").forEach(r => {
+    const list = getRouteStations(r.id);
+    if (list.length === 0) return;
+    const pFirst = stationPos.get(list[0].id);
+    const pLast = stationPos.get(list[list.length - 1].id);
+    if (!pFirst || !pLast) return;
+    const bx = pFirst.x - 38;
+    const bw = (pLast.x - pFirst.x) + 76;
+    const by = pFirst.y - 26;
+    parts.push(`
+      <rect x="${bx}" y="${by}" width="${bw}" height="52" rx="10" fill="${esc(r.color)}" fill-opacity="0.08" stroke="${esc(r.color)}" stroke-opacity="0.3" stroke-dasharray="4,3" />
+      <text x="${bx + bw / 2}" y="${by + 46}" font-size="10" font-weight="700" fill="${esc(r.color)}" text-anchor="middle">${esc(r.name)}</text>
+    `);
+  });
+
+  const totalTypes = state.trainTypes.length;
+  function getTypeDy(typeIndex) {
+    if (!isMultiline || totalTypes <= 1) return 0;
+    return (typeIndex - (totalTypes - 1) / 2) * lineGap;
+  }
+
+  function drawTrackSegment(x1, y1, x2, y2, color, width, lineStyle) {
+    const dash = lineStyle === "dashed" ? `stroke-dasharray="7,5"` : "";
+    if (Math.abs(y1 - y2) < 0.5) {
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${esc(color)}" stroke-width="${width}" stroke-linecap="round" ${dash} />`;
+    } else {
+      const cx = (x1 + x2) / 2;
+      return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${esc(color)}" stroke-width="${width}" stroke-linecap="round" ${dash} />`;
+    }
+  }
+
+  const mainRoute = state.routes.find(r => r.type === "main");
+  const mainStations = mainRoute ? getRouteStations(mainRoute.id) : [];
+
+  state.routes.forEach(r => {
+    const list = getRouteStations(r.id);
+    if (list.length === 0) return;
+
+    let preStation = null;
+    let postStation = null;
+    if (r.type === "through_start" && mainStations.length > 0) postStation = mainStations[0];
+    else if (r.type === "through_end" && mainStations.length > 0) preStation = mainStations[mainStations.length - 1];
+    else if (r.type === "branch" && r.branchFromStationId) preStation = getStationById(r.branchFromStationId);
+
+    if (isMultiline) {
+      const activeIds = (r.activeTypeIds && r.activeTypeIds.length > 0) ? r.activeTypeIds : [];
+      if (activeIds.length === 0) {
+        for (let i = 0; i < list.length - 1; i++) {
+          const p1 = stationPos.get(list[i].id);
+          const p2 = stationPos.get(list[i + 1].id);
+          parts.push(drawTrackSegment(p1.x, p1.y, p2.x, p2.y, r.color, 4, r.lineStyle));
+        }
+      } else {
+        state.trainTypes.forEach((t, tIdx) => {
+          if (!activeIds.includes(t.id)) return;
+          const dy = getTypeDy(tIdx);
+          const style = r.lineStyle === "dashed" ? "dashed" : t.lineStyle;
+
+          if (preStation) {
+            const p0 = stationPos.get(preStation.id);
+            const p1 = stationPos.get(list[0].id);
+            if (p0 && p1) parts.push(drawTrackSegment(p0.x, p0.y + dy, p1.x, p1.y + dy, t.color, 4.5, style));
+          }
+          for (let i = 0; i < list.length - 1; i++) {
+            const p1 = stationPos.get(list[i].id);
+            const p2 = stationPos.get(list[i + 1].id);
+            parts.push(drawTrackSegment(p1.x, p1.y + dy, p2.x, p2.y + dy, t.color, 4.5, style));
+          }
+          if (postStation) {
+            const pLast = stationPos.get(list[list.length - 1].id);
+            const pNext = stationPos.get(postStation.id);
+            if (pLast && pNext) parts.push(drawTrackSegment(pLast.x, pLast.y + dy, pNext.x, pNext.y + dy, t.color, 4.5, style));
+          }
+        });
+      }
+    } else {
+      if (preStation) {
+        const p0 = stationPos.get(preStation.id);
+        const p1 = stationPos.get(list[0].id);
+        if (p0 && p1) parts.push(drawTrackSegment(p0.x, p0.y, p1.x, p1.y, r.color, 9, r.lineStyle));
+      }
+      for (let i = 0; i < list.length - 1; i++) {
+        const p1 = stationPos.get(list[i].id);
+        const p2 = stationPos.get(list[i + 1].id);
+        parts.push(drawTrackSegment(p1.x, p1.y, p2.x, p2.y, r.color, 9, r.lineStyle));
+      }
+      if (postStation) {
+        const pLast = stationPos.get(list[list.length - 1].id);
+        const pNext = stationPos.get(postStation.id);
+        if (pLast && pNext) parts.push(drawTrackSegment(pLast.x, pLast.y, pNext.x, pNext.y, r.color, 9, r.lineStyle));
+      }
+    }
+  });
+
+  state.routes.filter(r => r.type === "branch").forEach(r => {
+    const list = getRouteStations(r.id);
+    if (list.length === 0) return;
+    const p1 = stationPos.get(list[0].id);
+    if (!p1) return;
+    const w = Math.max(54, r.name.length * 10 + 12);
+    parts.push(`
+      <rect x="${p1.x - 42}" y="${p1.y - 26}" width="${w}" height="16" rx="4" fill="${esc(r.color)}" />
+      <text x="${p1.x - 42 + w / 2}" y="${p1.y - 18}" font-size="9.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${esc(r.name)}</text>
+    `);
+  });
+
+  state.stations.forEach(st => {
+    const pos = stationPos.get(st.id);
+    const route = getRouteById(st.routeId);
+    if (!pos || !route) return;
+    const { x, y } = pos;
+    const isSelected = st.id === ui.selectedStationId;
+
+    let stGroup = [`<g class="station-hotspot" onclick="selectStationAndEdit('${st.id}', true)">`];
+
+    // Large invisible touch target for mobile fingers
+    stGroup.push(`<rect x="${x - 28}" y="${y - 55}" width="56" height="110" fill="transparent" />`);
+
+    stGroup.push(`
+      <circle class="station-hover-ring" cx="${x}" cy="${y}" r="22" fill="${isSelected ? "#3b82f6" : "#94a3b8"}" opacity="${isSelected ? "0.22" : "0"}" />
+    `);
+
+    const activeIds = route.activeTypeIds || [];
+    const activeIndices = [];
+    state.trainTypes.forEach((t, idx) => {
+      if (activeIds.includes(t.id)) activeIndices.push(idx);
+    });
+    const minDy = (isMultiline && activeIndices.length > 0) ? getTypeDy(activeIndices[0]) : 0;
+    const maxDy = (isMultiline && activeIndices.length > 0) ? getTypeDy(activeIndices[activeIndices.length - 1]) : 0;
+
+    if (isMultiline) {
+      const stoppingCount = state.trainTypes.filter(t => activeIds.includes(t.id) && (st.stoppingTypeIds || []).includes(t.id)).length;
+      if (stoppingCount >= 2) {
+        stGroup.push(`
+          <rect x="${x - 7.5}" y="${y + minDy - 7.5}" width="15" height="${(maxDy - minDy) + 15}" rx="7.5" fill="#ffffff" stroke="#334155" stroke-width="2" />
+        `);
+      }
+
+      state.trainTypes.forEach((t, tIdx) => {
+        if (!activeIds.includes(t.id)) return;
+        const dy = getTypeDy(tIdx);
+        const stops = (st.stoppingTypeIds || []).includes(t.id);
+        if (stops) {
+          stGroup.push(`
+            <circle cx="${x}" cy="${y + dy}" r="4.8" fill="#ffffff" stroke="${esc(t.color)}" stroke-width="2.4" />
+          `);
+        }
+      });
+    } else {
+      const isMajor = (st.stoppingTypeIds || []).length >= Math.min(2, state.trainTypes.length);
+      const rSize = isMajor ? 10 : 7.5;
+      stGroup.push(`
+        <circle cx="${x}" cy="${y}" r="${rSize}" fill="#ffffff" stroke="${esc(route.color)}" stroke-width="${isMajor ? 3.5 : 2.5}" />
+      `);
+      if (isMajor && state.trainTypes.length > 1) {
+        stGroup.push(`<circle cx="${x}" cy="${y}" r="4.5" fill="${esc(route.color)}" />`);
+      }
+      const stops = state.trainTypes.filter(t => (st.stoppingTypeIds || []).includes(t.id));
+      const dotGap = 9;
+      const startDotX = x - ((stops.length - 1) * dotGap) / 2;
+      stops.forEach((t, i) => {
+        stGroup.push(`<circle cx="${startDotX + i * dotGap}" cy="${y + 15}" r="3.3" fill="${esc(t.color)}" />`);
+      });
+    }
+
+    let nameAnchorY = y + minDy - 18;
+    if (state.showStationNumbers && st.code) {
+      const badgeY = y + minDy - 32;
+      const codeW = Math.max(36, st.code.length * 7.5 + 12);
+      stGroup.push(`
+        <rect x="${x - codeW / 2}" y="${badgeY}" width="${codeW}" height="19" rx="4" fill="#ffffff" stroke="${esc(route.color)}" stroke-width="2.2" />
+        <text x="${x}" y="${badgeY + 10}" font-size="10.5" font-weight="800" fill="#0f172a" text-anchor="middle" dominant-baseline="central">${esc(st.code)}</text>
+      `);
+      nameAnchorY = badgeY - 11;
+    }
+
+    const nameColor = isSelected ? "#1d4ed8" : "#0f172a";
+    if (state.stationNameOrientation === "vertical") {
+      stGroup.push(drawVerticalText(st.name, x, nameAnchorY, 13.5, nameColor, "700"));
+      if (st.subName) {
+        stGroup.push(`
+          <text x="${x + 14}" y="${nameAnchorY + 2}" font-size="8.5" font-weight="600" fill="#64748b" transform="rotate(-90, ${x + 14}, ${nameAnchorY + 2})">${esc(st.subName)}</text>
+        `);
+      }
+    } else if (state.stationNameOrientation === "diagonal") {
+      stGroup.push(`
+        <text x="${x}" y="${nameAnchorY}" font-size="13" font-weight="700" fill="${nameColor}" text-anchor="start" transform="rotate(-42, ${x}, ${nameAnchorY})">${esc(st.name)}</text>
+      `);
+      if (st.subName) {
+        stGroup.push(`
+          <text x="${x + 12}" y="${nameAnchorY + 8}" font-size="8.5" font-weight="600" fill="#64748b" text-anchor="start" transform="rotate(-42, ${x + 12}, ${nameAnchorY + 8})">${esc(st.subName)}</text>
+        `);
+      }
+    } else {
+      const subOffset = st.subName ? -13 : 0;
+      stGroup.push(`
+        <text x="${x}" y="${nameAnchorY + subOffset}" font-size="12.5" font-weight="700" fill="${nameColor}" text-anchor="middle">${esc(st.name)}</text>
+      `);
+      if (st.subName) {
+        stGroup.push(`
+          <text x="${x}" y="${nameAnchorY}" font-size="8.5" font-weight="600" fill="#64748b" text-anchor="middle">${esc(st.subName)}</text>
+        `);
+      }
+    }
+
+    const transfers = (st.transfers || []).map(id => getTransferById(id)).filter(Boolean);
+    if (transfers.length > 0) {
+      const startTrY = y + maxDy + (isMultiline ? 18 : 26);
+      stGroup.push(`<line x1="${x}" y1="${y + maxDy + 8}" x2="${x}" y2="${startTrY - 2}" stroke="#94a3b8" stroke-width="1.5" />`);
+
+      transfers.forEach((tr, idx) => {
+        const ty = startTrY + idx * 22;
+        const symW = Math.max(18, tr.symbol.length * 7 + 6);
+        const rx = tr.shape === "circle" ? 9 : 3;
+        const badgeX = x - 44;
+
+        if (tr.shape === "outline") {
+          stGroup.push(`
+            <rect x="${badgeX}" y="${ty}" width="${symW}" height="17" rx="${rx}" fill="#ffffff" stroke="${esc(tr.color)}" stroke-width="2" />
+            <text x="${badgeX + symW / 2}" y="${ty + 8.5}" font-size="9" font-weight="800" fill="${esc(tr.color)}" text-anchor="middle" dominant-baseline="central">${esc(tr.symbol)}</text>
+          `);
+        } else {
+          stGroup.push(`
+            <rect x="${badgeX}" y="${ty}" width="${symW}" height="17" rx="${rx}" fill="${esc(tr.color)}" />
+            <text x="${badgeX + symW / 2}" y="${ty + 8.5}" font-size="9" font-weight="800" fill="#ffffff" text-anchor="middle" dominant-baseline="central">${esc(tr.symbol)}</text>
+          `);
+        }
+
+        stGroup.push(`
+          <text x="${badgeX + symW + 4}" y="${ty + 9}" font-size="10" font-weight="600" fill="#334155" dominant-baseline="central">${esc(tr.name)}</text>
+        `);
+      });
+    }
+
+    stGroup.push(`</g>`);
+    parts.push(stGroup.join(""));
+  });
+
+  svg.innerHTML = parts.join("");
+}
+
+// ==========================================
+// 7. Export & Import Functions
+// ==========================================
+function exportSVG() {
+  const svg = document.getElementById("routeMapSvg");
+  const serializer = new XMLSerializer();
+  let source = serializer.serializeToString(svg);
+  if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `${state.projectTitle || "routemap"}.svg`);
+  URL.revokeObjectURL(url);
+}
+
+function exportPNG() {
+  const svg = document.getElementById("routeMapSvg");
+  const width = Number(svg.getAttribute("width"));
+  const height = Number(svg.getAttribute("height"));
+  const scale = 2;
+
+  const serializer = new XMLSerializer();
+  let source = serializer.serializeToString(svg);
+  if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+
+  const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+
+  img.onload = function() {
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0, width, height);
+    URL.revokeObjectURL(url);
+
+    const pngUrl = canvas.toDataURL("image/png");
+    triggerDownload(pngUrl, `${state.projectTitle || "routemap"}.png`);
+  };
+  img.src = url;
+}
+
+function triggerDownload(url, filename) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportJSON() {
+  const data = JSON.stringify({ state, transferRegistry }, null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `${state.projectTitle || "routemap"}_data.json`);
+  URL.revokeObjectURL(url);
+}
+
+function handleJsonImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed.state && parsed.state.routes && parsed.state.stations) {
+        state = parsed.state;
+        if (Array.isArray(parsed.transferRegistry)) {
+          parsed.transferRegistry.forEach(tr => {
+            if (!transferRegistry.some(x => x.id === tr.id)) transferRegistry.push(tr);
+          });
+        }
+        ui.selectedRouteId = state.routes[0]?.id;
+        ui.selectedStationId = state.stations[0]?.id;
+        updateAndRender();
+        alert("路線図データを読み込みました。");
+      } else {
+        alert("有効な路線図JSONファイルではありません。");
+      }
+    } catch (err) {
+      alert("ファイルの読み込みに失敗しました。");
+    }
+    event.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+function loadSampleProject() {
+  if (!confirm("現在の編集内容を初期サンプル路線図に置き換えますか？（乗り換え辞書は保持されます）")) return;
+  state = createDefaultState();
+  ui.selectedRouteId = "r_main";
+  ui.selectedStationId = "s_m1";
+  updateAndRender();
+}
+
+function createBlankProject() {
+  if (!confirm("白紙の路線図を新規作成しますか？（乗り換え辞書は保持されます）")) return;
+  const mainId = uid("r");
+  const tLocalId = uid("t");
+  const s1Id = uid("s");
+  const s2Id = uid("s");
+  const isMobile = window.innerWidth <= 860;
+  state = {
+    projectTitle: "新しい路線図",
+    projectSubtitle: "New Railway Route Map",
+    displayMode: "multiline",
+    stationNameOrientation: "vertical",
+    colWidth: 110,
+    showLegend: true,
+    showStationNumbers: true,
+    zoom: isMobile ? 0.65 : 1.0,
+    trainTypes: [{ id: tLocalId, name: "各駅停車", shortName: "各停", color: "#0072bc", lineStyle: "solid" }],
+    routes: [{
+      id: mainId, type: "main", name: "本線", color: "#0072bc", lineStyle: "solid",
+      prefix: "LN", digits: 2, startNumber: 1,
+      branchFromRouteId: null, branchFromStationId: null, laneOffset: 0, activeTypeIds: [tLocalId]
+    }],
+    stations: [
+      { id: s1Id, routeId: mainId, name: "起点駅", subName: "Origin", code: "LN01", customCode: false, stoppingTypeIds: [tLocalId], transfers: [] },
+      { id: s2Id, routeId: mainId, name: "終点駅", subName: "Terminal", code: "LN02", customCode: false, stoppingTypeIds: [tLocalId], transfers: [] }
+    ]
+  };
+  ui.selectedRouteId = mainId;
+  ui.selectedStationId = s1Id;
+  updateAndRender();
+}
+
+updateAndRender();
+</script>
+</body>
+</html>
