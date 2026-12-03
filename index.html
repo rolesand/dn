@@ -276,6 +276,7 @@
   .item-sub {
     font-size: 11px;
     color: var(--text-muted);
+    flex-shrink: 0;
   }
   .item-actions {
     display: flex;
@@ -710,6 +711,7 @@ function createDefaultState() {
         digits: 2,
         startNumber: 1,
         parentStationId: null,
+        mergeStationId: null,
         laneOffset: 0,
         activeTypeIds: ["t_local", "t_rapid", "t_ltd"]
       },
@@ -724,6 +726,7 @@ function createDefaultState() {
         digits: 2,
         startNumber: 9,
         parentStationId: "s_m1",
+        mergeStationId: null,
         laneOffset: 0,
         activeTypeIds: ["t_local", "t_rapid"]
       },
@@ -738,13 +741,14 @@ function createDefaultState() {
         digits: 2,
         startNumber: 1,
         parentStationId: "s_ts2",
+        mergeStationId: null,
         laneOffset: 0,
         activeTypeIds: ["t_local", "t_rapid"]
       },
       {
         id: "r_branch_1",
         type: "branch",
-        name: "臨海空港支線",
+        name: "臨海バイパス支線",
         color: "#009944",
         lineStyle: "solid",
         direction: "right",
@@ -752,6 +756,7 @@ function createDefaultState() {
         digits: 2,
         startNumber: 1,
         parentStationId: "s_m3",
+        mergeStationId: "s_m6",
         laneOffset: 1,
         activeTypeIds: ["t_local", "t_ltd"]
       }
@@ -769,14 +774,13 @@ function createDefaultState() {
       { id: "s_ts2", routeId: "r_through_1", name: "大手町公園", subName: "Otemachi Park", code: "CM10", customCode: false, stoppingTypeIds: ["t_local", "t_rapid"], transfers: ["tr_g", "tr_m"] },
       // Through 2 (Further left from s_ts2)
       { id: "s_ts3", routeId: "r_through_2", name: "西都心", subName: "Nishi-Toshin", code: "SR01", customCode: false, stoppingTypeIds: ["t_local", "t_rapid"], transfers: [] },
-      // Branch (Right from s_m3)
+      // Branch (Right from s_m3, merges back to s_m6)
       { id: "s_b1", routeId: "r_branch_1", name: "ベイサイドパーク", subName: "Bayside Park", code: "AP01", customCode: false, stoppingTypeIds: ["t_local"], transfers: [] },
       { id: "s_b2", routeId: "r_branch_1", name: "国際空港ターミナル", subName: "Int'l Airport", code: "AP02", customCode: false, stoppingTypeIds: ["t_local", "t_ltd"], transfers: ["tr_kk"] }
     ]
   };
 }
 
-// Migrate legacy route format (through_start/through_end/branchFromStationId) to unified format
 function migrateState(s) {
   if (!s || !Array.isArray(s.routes) || !Array.isArray(s.stations)) return createDefaultState();
   const mainRoute = s.routes.find(r => r.type === "main");
@@ -784,11 +788,11 @@ function migrateState(s) {
 
   s.routes.forEach(r => {
     if (!r.direction) r.direction = "right";
+    if (r.mergeStationId === undefined) r.mergeStationId = null;
     if (r.type === "through_start") {
       r.type = "through";
       r.direction = "left";
       r.parentStationId = mainStations[0]?.id || null;
-      // Reverse station order so index 0 is adjacent to main start
       const indices = [];
       s.stations.forEach((st, idx) => { if (st.routeId === r.id) indices.push(idx); });
       const reversed = indices.map(i => s.stations[i]).reverse();
@@ -823,10 +827,7 @@ let ui = {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_STATE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return migrateState(parsed);
-    }
+    if (raw) return migrateState(JSON.parse(raw));
   } catch (e) {}
   return createDefaultState();
 }
@@ -958,12 +959,14 @@ function renderRoutesTab() {
     const isSel = r.id === selRoute.id;
     const count = getRouteStations(r.id).length;
     const dirIcon = r.direction === "left" ? "←" : "→";
+    const mergeTag = r.mergeStationId ? `<span class="item-sub" style="color:#0369a1; font-weight:700;">⇄合流</span>` : "";
     return `
       <div class="list-item ${isSel ? "selected" : ""}" onclick="selectRoute('${r.id}')">
         <div class="list-item-main">
           <span class="color-dot" style="background:${esc(r.color)}"></span>
           <span class="route-tag ${r.type}">${routeTypeLabels[r.type] || r.type} ${dirIcon}</span>
           <span class="item-title">${esc(r.name)}</span>
+          ${mergeTag}
           <span class="item-sub">(${count}駅)</span>
         </div>
         <div class="item-actions" onclick="event.stopPropagation()">
@@ -973,10 +976,8 @@ function renderRoutesTab() {
     `;
   }).join("");
 
-  // Non-main route connection settings
   let connectionHtml = "";
   if (selRoute.type !== "main") {
-    // Collect descendant routes to prevent circular parent selection
     const childRouteIds = new Set([selRoute.id]);
     let added = true;
     while (added) {
@@ -1015,11 +1016,21 @@ function renderRoutesTab() {
         </div>
       </div>
       <div class="form-group">
-        <label class="field-label">接続元の駅（直通先・支線元も選択可）</label>
+        <label class="field-label">接続元（分岐元）の駅</label>
         <select onchange="updateRouteProp('${selRoute.id}', 'parentStationId', this.value)">
           ${availableParents.map(s => {
             const pr = getRouteById(s.routeId);
             return `<option value="${s.id}" ${s.id === selRoute.parentStationId ? "selected" : ""}>[${esc(pr?.name)}] ${esc(s.name)}</option>`;
+          }).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="field-label">再合流先の駅（途中で合流させる場合）</label>
+        <select onchange="updateRouteProp('${selRoute.id}', 'mergeStationId', this.value || null)">
+          <option value="">（合流しない・行き止まり）</option>
+          ${availableParents.filter(s => s.id !== selRoute.parentStationId).map(s => {
+            const pr = getRouteById(s.routeId);
+            return `<option value="${s.id}" ${s.id === selRoute.mergeStationId ? "selected" : ""}>[${esc(pr?.name)}] ${esc(s.name)}</option>`;
           }).join("")}
         </select>
       </div>
@@ -1050,7 +1061,7 @@ function renderRoutesTab() {
 
   const orderNote = selRoute.type === "main"
     ? (selRoute.direction === "left" ? "起点(右) → 終点(左)の順" : "起点(左) → 終点(右)の順")
-    : (selRoute.direction === "left" ? "接続駅に近い側 → 左端の順" : "接続駅に近い側 → 右端の順");
+    : (selRoute.direction === "left" ? "分岐元寄り → 左(合流先)の順" : "分岐元寄り → 右(合流先)の順");
 
   const stationsHtml = stations.map((st, idx) => {
     const isSel = st.id === ui.selectedStationId;
@@ -1394,7 +1405,6 @@ function addNewRoute(type, explicitStationId = null) {
   const anchorRoute = anchorStation ? getRouteById(anchorStation.routeId) : curRoute;
 
   let direction = anchorRoute?.direction || "right";
-  // If attaching to the first station of main route, default extending outward to opposite side
   if (type === "through" && anchorRoute && anchorRoute.type === "main") {
     const mainSts = getRouteStations(anchorRoute.id);
     if (anchorStation && mainSts[0]?.id === anchorStation.id) {
@@ -1426,6 +1436,7 @@ function addNewRoute(type, explicitStationId = null) {
     digits: 2,
     startNumber: 1,
     parentStationId: anchorStation?.id || null,
+    mergeStationId: null,
     laneOffset,
     activeTypeIds: inheritedTypes
   };
@@ -1440,7 +1451,7 @@ function addNewRoute(type, explicitStationId = null) {
   };
   const s2 = {
     id: uid("s"), routeId: newRoute.id,
-    name: type === "branch" ? "支線終点" : "直通駅2",
+    name: type === "branch" ? "支線駅2" : "直通駅2",
     subName: "", code: newRoute.prefix + "02", customCode: false,
     stoppingTypeIds: [...inheritedTypes], transfers: []
   };
@@ -1468,6 +1479,9 @@ function deleteRoute(routeId) {
   state.routes.forEach(x => {
     if (x.parentStationId && deletedStationIds.has(x.parentStationId)) {
       x.parentStationId = fallbackSt?.id || null;
+    }
+    if (x.mergeStationId && deletedStationIds.has(x.mergeStationId)) {
+      x.mergeStationId = null;
     }
   });
 
@@ -1564,6 +1578,7 @@ function deleteStation(stationId) {
   const remaining = getRouteStations(st.routeId)[0] || state.stations[0];
   state.routes.forEach(r => {
     if (r.parentStationId === stationId) r.parentStationId = remaining?.id || null;
+    if (r.mergeStationId === stationId) r.mergeStationId = null;
   });
   renumberRouteStations(st.routeId, false);
   if (ui.selectedStationId === stationId) ui.selectedStationId = remaining?.id || null;
@@ -1596,7 +1611,6 @@ function toggleStationStop(stationId, typeId) {
     st.stoppingTypeIds.splice(idx, 1);
   } else {
     st.stoppingTypeIds.push(typeId);
-    // Ensure the route runs this train type so the line always shows up
     const route = getRouteById(st.routeId);
     if (route) {
       if (!route.activeTypeIds) route.activeTypeIds = [];
@@ -1791,6 +1805,19 @@ function drawVerticalText(text, x, bottomY, fontSize, fill, fontWeight = "700") 
   return out;
 }
 
+function shiftDescendantStations(parentStationId, parentRouteId, delta, colMap) {
+  state.routes.forEach(cr => {
+    if (cr.id !== parentRouteId && cr.parentStationId === parentStationId) {
+      getRouteStations(cr.id).forEach(cst => {
+        if (colMap.has(cst.id)) {
+          colMap.set(cst.id, colMap.get(cst.id) + delta);
+        }
+        shiftDescendantStations(cst.id, cr.id, delta, colMap);
+      });
+    }
+  });
+}
+
 function computeLayout() {
   const mainRoute = state.routes.find(r => r.type === "main") || state.routes[0];
   const mainStations = mainRoute ? getRouteStations(mainRoute.id) : [];
@@ -1798,7 +1825,7 @@ function computeLayout() {
   const colMap = new Map();
   const laneMap = new Map();
 
-  // Place Main Route
+  // 1. Place Main Route
   if (mainRoute) {
     const mainDir = mainRoute.direction === "left" ? -1 : 1;
     mainStations.forEach((st, idx) => {
@@ -1807,7 +1834,7 @@ function computeLayout() {
     });
   }
 
-  // Place Child Routes (Branch & Through, supports multi-hop through -> through -> branch)
+  // 2. Place Child Routes (Branch & Through, multi-hop supported)
   const childRoutes = state.routes.filter(r => r.type !== "main");
   let progress = true;
   let guard = 0;
@@ -1828,8 +1855,6 @@ function computeLayout() {
       }
     });
   }
-
-  // Fallback for any disconnected routes
   childRoutes.forEach(r => {
     const dir = r.direction === "left" ? -1 : 1;
     getRouteStations(r.id).forEach((st, idx) => {
@@ -1840,7 +1865,77 @@ function computeLayout() {
     });
   });
 
-  // Normalize columns so leftmost station is at col = 0
+  // 3. Re-merging Branch Expansion & Equal-Spacing Interpolation
+  state.routes.filter(r => r.type !== "main" && r.mergeStationId && r.parentStationId && r.mergeStationId !== r.parentStationId).forEach(r => {
+    const list = getRouteStations(r.id);
+    if (list.length === 0) return;
+    const pCol = colMap.get(r.parentStationId);
+    const mCol = colMap.get(r.mergeStationId);
+    if (pCol === undefined || mCol === undefined) return;
+
+    const ownAndDescRouteIds = new Set([r.id]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      state.routes.forEach(cr => {
+        if (!ownAndDescRouteIds.has(cr.id) && cr.parentStationId) {
+          const pst = getStationById(cr.parentStationId);
+          if (pst && ownAndDescRouteIds.has(pst.routeId)) {
+            ownAndDescRouteIds.add(cr.id);
+            changed = true;
+          }
+        }
+      });
+    }
+    const ownStationIds = new Set(state.stations.filter(s => ownAndDescRouteIds.has(s.routeId)).map(s => s.id));
+
+    const N = list.length;
+    const needed = N + 1;
+
+    if (r.direction === "right" && mCol > pCol) {
+      const gap = mCol - pCol;
+      if (gap < needed) {
+        const shift = needed - gap;
+        colMap.forEach((c, stId) => {
+          if (!ownStationIds.has(stId) && c >= mCol) {
+            colMap.set(stId, c + shift);
+          }
+        });
+      }
+      const newMCol = colMap.get(r.mergeStationId);
+      list.forEach((st, idx) => {
+        const targetCol = pCol + (newMCol - pCol) * ((idx + 1) / (N + 1));
+        const oldCol = colMap.get(st.id);
+        const delta = targetCol - oldCol;
+        colMap.set(st.id, targetCol);
+        if (Math.abs(delta) > 0.001) {
+          shiftDescendantStations(st.id, r.id, delta, colMap);
+        }
+      });
+    } else if (r.direction === "left" && mCol < pCol) {
+      const gap = pCol - mCol;
+      if (gap < needed) {
+        const shift = needed - gap;
+        colMap.forEach((c, stId) => {
+          if (!ownStationIds.has(stId) && c <= mCol) {
+            colMap.set(stId, c - shift);
+          }
+        });
+      }
+      const newMCol = colMap.get(r.mergeStationId);
+      list.forEach((st, idx) => {
+        const targetCol = pCol + (newMCol - pCol) * ((idx + 1) / (N + 1));
+        const oldCol = colMap.get(st.id);
+        const delta = targetCol - oldCol;
+        colMap.set(st.id, targetCol);
+        if (Math.abs(delta) > 0.001) {
+          shiftDescendantStations(st.id, r.id, delta, colMap);
+        }
+      });
+    }
+  });
+
+  // 4. Normalize columns so leftmost station is at col = 0
   let minCol = 0;
   let maxCol = 0;
   colMap.forEach(c => { if (c < minCol) minCol = c; });
@@ -1850,13 +1945,12 @@ function computeLayout() {
     if (norm > maxCol) maxCol = norm;
   });
 
-  // Determine lanes
+  // 5. Determine lanes & vertical heights
   const laneSet = new Set([0]);
   laneMap.forEach(l => laneSet.add(l));
   state.routes.forEach(r => laneSet.add(r.laneOffset || 0));
   const sortedLanes = Array.from(laneSet).sort((a, b) => a - b);
 
-  // Dynamic vertical spacing per lane
   const laneMetrics = new Map();
   const isMultiline = state.displayMode === "multiline";
   const lineGap = 11;
@@ -1968,7 +2062,7 @@ function renderSVG() {
     return (typeIndex - (totalTypes - 1) / 2) * lineGap;
   }
 
-  // Through-service background zone bands (supports left or right direction)
+  // Through-service background zone bands
   state.routes.filter(r => r.type === "through").forEach(r => {
     const list = getRouteStations(r.id);
     if (list.length === 0) return;
@@ -1993,7 +2087,7 @@ function renderSVG() {
     `);
   });
 
-  // Geometric parallel track segment drawer (maintains constant perpendicular spacing across left/right bends!)
+  // Geometric parallel track segment drawer
   function drawParallelTrackSegment(x1, y1, x2, y2, dy, color, width, lineStyle) {
     const dash = lineStyle === "dashed" ? `stroke-dasharray="7,5"` : "";
     const ay1 = y1 + dy;
@@ -2010,20 +2104,17 @@ function renderSVG() {
     const absDx = Math.abs(dx);
     const absH = Math.abs(dyLane);
 
-    // Protect horizontal approach near station nodes
     const availW = Math.max(24, absDx - 44);
     const tanAlpha = absH <= availW ? 1.0 : (absH / availW);
     const alpha = Math.atan(tanAlpha);
     const diagW = absH / tanAlpha;
     const midX = (x1 + x2) / 2;
 
-    // Parallel offset shiftX keeps perpendicular spacing identical between all lines
     const shiftX = -(dirX * dirY) * dy * Math.tan(alpha / 2);
 
     let bx1 = midX - dirX * (diagW / 2) + shiftX;
     let bx2 = midX + dirX * (diagW / 2) + shiftX;
 
-    // Clamp to avoid overshooting endpoints
     if (dirX > 0) {
       bx1 = Math.max(x1 + 8, bx1);
       bx2 = Math.min(x2 - 8, bx2);
@@ -2051,11 +2142,12 @@ function renderSVG() {
     return `<path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${dash} />`;
   }
 
-  // Draw Route Lines
+  // Draw Route Lines (including pre-connection & merge post-connection)
   state.routes.forEach(r => {
     const list = getRouteStations(r.id);
     if (list.length === 0) return;
     const preStation = (r.type !== "main" && r.parentStationId) ? getStationById(r.parentStationId) : null;
+    const postStation = (r.type !== "main" && r.mergeStationId && r.mergeStationId !== r.parentStationId) ? getStationById(r.mergeStationId) : null;
 
     if (isMultiline) {
       const activeIds = (r.activeTypeIds && r.activeTypeIds.length > 0) ? r.activeTypeIds : [];
@@ -2069,6 +2161,11 @@ function renderSVG() {
           const p1 = stationPos.get(list[i].id);
           const p2 = stationPos.get(list[i + 1].id);
           parts.push(drawParallelTrackSegment(p1.x, p1.y, p2.x, p2.y, 0, r.color, 4, r.lineStyle));
+        }
+        if (postStation) {
+          const pLast = stationPos.get(list[list.length - 1].id);
+          const pMerge = stationPos.get(postStation.id);
+          if (pLast && pMerge) parts.push(drawParallelTrackSegment(pLast.x, pLast.y, pMerge.x, pMerge.y, 0, r.color, 4, r.lineStyle));
         }
       } else {
         state.trainTypes.forEach((t, tIdx) => {
@@ -2088,6 +2185,13 @@ function renderSVG() {
             const p2 = stationPos.get(list[i + 1].id);
             parts.push(drawParallelTrackSegment(p1.x, p1.y, p2.x, p2.y, dy, t.color, 4.5, style));
           }
+          if (postStation) {
+            const pLast = stationPos.get(list[list.length - 1].id);
+            const pMerge = stationPos.get(postStation.id);
+            if (pLast && pMerge) {
+              parts.push(drawParallelTrackSegment(pLast.x, pLast.y, pMerge.x, pMerge.y, dy, t.color, 4.5, style));
+            }
+          }
         });
       }
     } else {
@@ -2101,17 +2205,22 @@ function renderSVG() {
         const p2 = stationPos.get(list[i + 1].id);
         parts.push(drawParallelTrackSegment(p1.x, p1.y, p2.x, p2.y, 0, r.color, 9, r.lineStyle));
       }
+      if (postStation) {
+        const pLast = stationPos.get(list[list.length - 1].id);
+        const pMerge = stationPos.get(postStation.id);
+        if (pLast && pMerge) parts.push(drawParallelTrackSegment(pLast.x, pLast.y, pMerge.x, pMerge.y, 0, r.color, 9, r.lineStyle));
+      }
     }
   });
 
-  // Draw Branch Route Name Labels (positioned safely away from station badges)
+  // Draw Branch Route Name Labels
   state.routes.filter(r => r.type === "branch").forEach(r => {
     const list = getRouteStations(r.id);
     if (list.length === 0) return;
     const p1 = stationPos.get(list[0].id);
     if (!p1) return;
     const w = Math.max(54, r.name.length * 10 + 12);
-    const labelX = r.direction === "left" ? (p1.x + 14) : (p1.x - w - 14);
+    const labelX = r.direction === "left" ? (p1.x + 18) : (p1.x - w - 18);
     const labelY = p1.y - 24;
     parts.push(`
       <rect x="${labelX}" y="${labelY}" width="${w}" height="16" rx="4" fill="${esc(r.color)}" />
@@ -2119,12 +2228,12 @@ function renderSVG() {
     `);
   });
 
-  // Precompute all active types passing through each station (own route + child connected routes)
+  // Precompute all active types passing through each station (own route + branching + re-merging routes)
   const stationPassThroughTypes = new Map();
   state.stations.forEach(st => {
     const set = new Set(getRouteById(st.routeId)?.activeTypeIds || []);
     state.routes.forEach(r => {
-      if (r.parentStationId === st.id) {
+      if (r.parentStationId === st.id || r.mergeStationId === st.id) {
         (r.activeTypeIds || []).forEach(tid => set.add(tid));
       }
     });
@@ -2198,7 +2307,7 @@ function renderSVG() {
       nameAnchorY = badgeY - 11;
     }
 
-    // Station Name & SubName (Top-to-bottom English reading in vertical mode!)
+    // Station Name & SubName
     const nameColor = isSelected ? "#1d4ed8" : "#0f172a";
     if (state.stationNameOrientation === "vertical") {
       stGroup.push(drawVerticalText(st.name, x, nameAnchorY, 13.5, nameColor, "700"));
@@ -2390,7 +2499,7 @@ function createBlankProject() {
     routes: [{
       id: mainId, type: "main", name: "本線", color: "#0072bc", lineStyle: "solid", direction: "right",
       prefix: "LN", digits: 2, startNumber: 1,
-      parentStationId: null, laneOffset: 0, activeTypeIds: [tLocalId]
+      parentStationId: null, mergeStationId: null, laneOffset: 0, activeTypeIds: [tLocalId]
     }],
     stations: [
       { id: s1Id, routeId: mainId, name: "起点駅", subName: "", code: "LN01", customCode: false, stoppingTypeIds: [tLocalId], transfers: [] },
